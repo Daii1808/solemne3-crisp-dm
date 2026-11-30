@@ -2,7 +2,7 @@
 
 Proyecto grupal que aplica la metodología CRISP-DM sobre un dataset de UCI y publica los resultados en un dashboard interactivo hecho con **Streamlit + Plotly**.
 
-**App pública:** _pendiente de publicar en Streamlit Community Cloud_ <!-- reemplazar por https://<app>.streamlit.app -->
+**App pública:** [https://solemne3-crisp-dm.streamlit.app](https://solemne3-crisp-dm.streamlit.app)
 
 > Mientras el equipo no suba los datos y el modelo, la app funciona en **modo demostración** con datos sintéticos. Se cambia sola a los resultados reales cuando aparecen los archivos del contrato de entrega.
 
