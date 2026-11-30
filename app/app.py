@@ -30,7 +30,7 @@ NEUTRO = "#8A8578"
 TINTA = "#1C1B19"
 
 st.set_page_config(
-    page_title="Solemne III · Dashboard CRISP-DM",
+    page_title="Dashboard Analítico",
     page_icon="◼",
     layout="wide",
     initial_sidebar_state="expanded",
@@ -39,12 +39,10 @@ st.set_page_config(
 st.markdown(
     f"""
     <style>
-    .block-container {{ padding-top: 2.2rem; padding-bottom: 4rem; max-width: 1240px; }}
+    .block-container {{ padding-top: 4rem; padding-bottom: 4.5rem; padding-left: 2.5rem; padding-right: 2.5rem; max-width: 1360px; }}
     h1, h2, h3 {{ letter-spacing: -0.02em; color: {TINTA}; }}
-    h1 {{ font-weight: 800; font-size: clamp(1.8rem, 3.4vw, 2.7rem); line-height: 1.08; }}
-    .ceja {{ font-size: .72rem; font-weight: 700; letter-spacing: .16em; text-transform: uppercase;
-             color: {ACENTO}; margin-bottom: .35rem; }}
-    .bajada {{ font-size: 1.08rem; color: #4A4740; max-width: 62ch; margin-top: -.4rem; }}
+    h1 {{ font-weight: 800; font-size: clamp(1.8rem, 3.2vw, 2.55rem); line-height: 1.12; padding-top: 0; }}
+    .bajada {{ font-size: 1.06rem; color: #4A4740; max-width: 66ch; margin-top: -.25rem; }}
     .etiqueta {{ font-size: .7rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase;
                  color: {NEUTRO}; margin-bottom: .25rem; }}
     .cifra {{ font-size: 2.6rem; font-weight: 800; line-height: 1; color: {TINTA}; }}
@@ -61,7 +59,7 @@ st.markdown(
     button[kind]:focus-visible, .stDownloadButton button:focus-visible {{ outline: 2px solid {ACENTO}; outline-offset: 2px; }}
     .stTabs [data-baseweb="tab"] {{ font-weight: 600; transition: color .15s ease; }}
     @media (max-width: 768px) {{
-        .block-container {{ padding-top: 1.2rem; padding-bottom: 2.5rem; padding-left: 1rem; padding-right: 1rem; }}
+        .block-container {{ padding-top: 3.5rem; padding-bottom: 3rem; padding-left: 1rem; padding-right: 1rem; }}
         .cifra {{ font-size: 2rem; }}
         .bajada {{ font-size: .98rem; }}
     }}
@@ -148,7 +146,6 @@ hay_objetivo = A.objetivo is not None and A.objetivo in A.datos.columns
 # Encabezado
 # ---------------------------------------------------------------------------
 
-st.markdown('<div class="ceja">Solemne III · Metodología CRISP-DM</div>', unsafe_allow_html=True)
 st.title(P["titulo"])
 st.markdown(f'<p class="bajada">{P["pregunta"]}</p>', unsafe_allow_html=True)
 
@@ -196,8 +193,10 @@ with st.sidebar:
         vmin, vmax = float(datos[var_num].min()), float(datos[var_num].max())
         if vmin < vmax:
             es_entero = bool((datos[var_num].dropna() % 1 == 0).all())
-            paso = 1.0 if es_entero else (vmax - vmin) / 100
-            rango = st.slider(f"Rango de {eje(var_num, UNIDADES)}", vmin, vmax, (vmin, vmax), step=paso)
+            if es_entero:
+                rango = st.slider(f"Rango de {eje(var_num, UNIDADES)}", int(vmin), int(vmax), (int(vmin), int(vmax)), step=1)
+            else:
+                rango = st.slider(f"Rango de {eje(var_num, UNIDADES)}", vmin, vmax, (vmin, vmax), step=(vmax - vmin) / 100)
 
     umbral_defecto = float(M.get("modelo", {}).get("umbral_decision") or 0.5)
     umbral = umbral_defecto
@@ -531,6 +530,3 @@ with tab_nuevo:
                     mostrar_errores([str(e)])
                 except Exception as e:
                     mostrar_errores([f"Error inesperado ({e.__class__.__name__}). Revisa los valores ingresados."])
-
-st.divider()
-st.caption("Solemne III · Ciencia de Datos · Dashboard desarrollado por el Integrante 4 con Streamlit + Plotly.")

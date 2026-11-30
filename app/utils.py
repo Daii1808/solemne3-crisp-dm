@@ -113,7 +113,7 @@ def _pendiente(clave: str, responsable: str) -> str:
 #: Plantilla usada cuando ya hay datos reales pero falta información en
 #: models/metricas.json. Cada texto indica quién debe completarlo.
 PROYECTO_PENDIENTE: dict[str, Any] = {
-    "titulo": "Solemne III — Metodología CRISP-DM",
+    "titulo": "Panel de Análisis y Predicción",
     "pregunta": _pendiente("proyecto.pregunta", "Integrante 1"),
     "contexto": _pendiente("proyecto.contexto", "Integrante 1"),
     "usuario": _pendiente("proyecto.usuario", "Integrante 1"),
