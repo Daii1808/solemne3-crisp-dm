@@ -1,0 +1,26 @@
+# --- Entornos virtuales ---
+.venv/
+venv/
+env/
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# --- Jupyter ---
+.ipynb_checkpoints/
+
+# --- Sistema operativo / editores ---
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+
+# --- Secretos (nunca subir credenciales) ---
+.env
+.streamlit/secrets.toml
+
+# --- Documentos internos del grupo (no públicos) ---
+docs/Guia_SolemneIII.md

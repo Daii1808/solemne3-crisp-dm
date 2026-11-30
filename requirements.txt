@@ -1,0 +1,10 @@
+# Dependencias únicas para ejecución local y Streamlit Community Cloud.
+# IMPORTANTE: scikit-learn va fijado a una versión exacta. El Integrante 2 debe
+# entrenar y exportar models/pipeline_final.joblib con ESTA misma versión;
+# si no, joblib puede fallar al cargar el pipeline en la app.
+streamlit>=1.50,<2
+plotly>=5.24
+pandas>=2.2
+numpy>=2.0
+scikit-learn==1.9.1
+joblib>=1.4
