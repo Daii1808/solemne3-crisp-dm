@@ -50,9 +50,9 @@ from sklearn.preprocessing import OneHotEncoder, StandardScaler
 # 1. CONFIGURACIÓN GLOBAL — ÚNICO LUGAR DONDE SE EDITA LA SEMILLA
 # ---------------------------------------------------------------------------
 
-#: Reemplazar por el número de grupo asignado. Todo el proyecto (cuadernos y
-#: app) usa SEMILLA como random_state, por lo que basta con cambiarlo aquí.
-NUMERO_DE_GRUPO: int = 0
+#: Semilla común del proyecto (Grupo 1). Todo el proyecto (cuadernos y app)
+#: usa SEMILLA como random_state.
+NUMERO_DE_GRUPO: int = 1
 SEMILLA: int = NUMERO_DE_GRUPO
 
 #: Nombre de la columna objetivo. Si se deja en None se toma de

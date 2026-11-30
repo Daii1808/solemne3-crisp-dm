@@ -43,7 +43,7 @@ solemne3-crisp-dm/
 La semilla se define **una sola vez** en [`app/utils.py`](app/utils.py):
 
 ```python
-NUMERO_DE_GRUPO: int = 0   # reemplazar por el número de grupo
+NUMERO_DE_GRUPO: int = 1   # Grupo 1 -> random_state = 1 en todo el proyecto
 ```
 
 Los cuadernos la leen con `utils.SEMILLA` (ver la primera celda de código de cada cuaderno), así que todos usan el mismo `random_state`.
