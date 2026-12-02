@@ -64,7 +64,7 @@ python -m venv .venv
 # macOS / Linux
 source .venv/bin/activate
 
-# 3. Instalar dependencias exactas (incluye scikit-learn==1.6.1)
+# 3. Instalar dependencias exactas (incluye scikit-learn==1.9.1)
 pip install -r requirements.txt
 
 # 4. Iniciar el dashboard desde la raíz del repositorio
