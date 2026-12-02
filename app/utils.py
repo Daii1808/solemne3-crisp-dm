@@ -30,12 +30,14 @@ from typing import Any
 import joblib
 import numpy as np
 import pandas as pd
+from sklearn.base import BaseEstimator, TransformerMixin
 from sklearn.compose import ColumnTransformer
 from sklearn.impute import SimpleImputer
 from sklearn.inspection import permutation_importance
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import (
     accuracy_score,
+    average_precision_score,
     confusion_matrix,
     f1_score,
     precision_score,
@@ -45,6 +47,9 @@ from sklearn.metrics import (
 from sklearn.model_selection import train_test_split
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
+import sys as _sys
+
+_sys.modules.setdefault("utils", _sys.modules[__name__])
 
 # ---------------------------------------------------------------------------
 # 1. CONFIGURACIÓN GLOBAL — ÚNICO LUGAR DONDE SE EDITA LA SEMILLA
@@ -125,6 +130,7 @@ PROYECTO_PENDIENTE: dict[str, Any] = {
     "clase_positiva": None,
     "tecnica": "clasificacion",
     "unidades": {},
+    "columnas_categoricas": [],
 }
 
 METRICAS_PENDIENTES: dict[str, Any] = {
@@ -140,8 +146,10 @@ METRICAS_PENDIENTES: dict[str, Any] = {
         "umbral": None,
         "valor": None,
         "cumple": "",
+        "detalle": "",
         "justificacion": _pendiente("criterio_exito.justificacion", "Integrante 1"),
     },
+    "tramos_probabilidad": [],
     "matriz_confusion": {"etiquetas": [], "valores": []},
     "importancia_variables": {"variables": [], "valores": [], "metodo": ""},
     "clusters": {"etiquetas": [], "tamanos": [], "silueta_por_cluster": []},
@@ -197,22 +205,71 @@ def _fusionar(base: dict, extra: dict | None) -> dict:
 # ---------------------------------------------------------------------------
 
 def crear_variables_ia(df: pd.DataFrame) -> pd.DataFrame:
-    """[INTEGRANTE 2] Crea las ≥3 variables nuevas propuestas con IA.
+    """[INTEGRANTE 2] Crea las 3 variables conductuales derivadas con apoyo de IA
+    (Cuaderno 1, celda 9), fila a fila y sin fuga de información."""
+    df_new = df.copy()
+    if {"ProductRelated", "ProductRelated_Duration"} <= set(df_new.columns):
+        df_new["Avg_Product_Duration"] = np.where(
+            df_new["ProductRelated"] > 0,
+            df_new["ProductRelated_Duration"] / df_new["ProductRelated"],
+            0.0,
+        )
+    if {"Administrative", "Informational", "ProductRelated"} <= set(df_new.columns):
+        total_pages = df_new["Administrative"] + df_new["Informational"] + df_new["ProductRelated"]
+        df_new["Product_Page_Ratio"] = np.where(
+            total_pages > 0,
+            df_new["ProductRelated"] / total_pages,
+            0.0,
+        )
+    if {"ExitRates", "BounceRates"} <= set(df_new.columns):
+        df_new["Exit_Minus_Bounce"] = df_new["ExitRates"] - df_new["BounceRates"]
+    return df_new
 
-    DEBE vivir aquí (y no en el cuaderno) para que models/pipeline_final.joblib
-    se pueda cargar en la app. Úsala como primer paso del pipeline:
 
-        from sklearn.preprocessing import FunctionTransformer
-        Pipeline([("variables_ia", FunctionTransformer(utils.crear_variables_ia)), ...])
+class PreprocesadorShoppers(BaseEstimator, TransformerMixin):
+    """Transforma las 17 variables crudas de Online Shoppers en las 71 columnas
+    exactas de entrenamiento (One-Hot alineado a X_train + 3 variables de IA)."""
 
-    Así la app envía registros con las columnas originales y el pipeline
-    calcula las variables nuevas igual que en el entrenamiento.
+    COLS_NOMINALES = ("Month", "VisitorType", "OperatingSystems", "Browser", "Region", "TrafficType")
+    COLS_CODIGOS_INT = ("OperatingSystems", "Browser", "Region", "TrafficType")
 
-    Ejemplo (reemplazar por las variables reales del dataset elegido):
-        df["ratio_pago_deuda"] = df["PAY_AMT1"] / (df["BILL_AMT1"].abs() + 1)
-    """
-    df = df.copy()
-    return df
+    def __init__(self, columnas_salida: list[str] | None = None):
+        self.columnas_salida = columnas_salida
+
+    def fit(self, X: pd.DataFrame, y: Any = None) -> "PreprocesadorShoppers":
+        self.feature_names_in_ = np.asarray(X.columns, dtype=object)
+        X_enc = self._codificar_entrenamiento(X)
+        X_fe = crear_variables_ia(X_enc)
+        self.columnas_salida_ = list(self.columnas_salida) if self.columnas_salida else list(X_fe.columns)
+        return self
+
+    def _normalizar_tipos(self, X: pd.DataFrame) -> pd.DataFrame:
+        df = X.copy()
+        if "Weekend" in df.columns:
+            df["Weekend"] = df["Weekend"].map(
+                lambda v: 1 if str(v).strip().lower() in {"true", "1", "1.0", "sí", "si", "verdadero"} else 0
+            ).astype(int)
+        for col in self.COLS_CODIGOS_INT:
+            if col in df.columns:
+                df[col] = pd.to_numeric(df[col]).astype(int)
+        for col in df.columns:
+            if col not in self.COLS_NOMINALES and col != "Weekend":
+                df[col] = pd.to_numeric(df[col])
+        return df
+
+    def _codificar_entrenamiento(self, X: pd.DataFrame) -> pd.DataFrame:
+        df = self._normalizar_tipos(X)
+        presentes = [c for c in self.COLS_NOMINALES if c in df.columns]
+        return pd.get_dummies(df, columns=presentes, drop_first=True, dtype=int)
+
+    def transform(self, X: pd.DataFrame) -> pd.DataFrame:
+        df = self._normalizar_tipos(X)
+        presentes = [c for c in self.COLS_NOMINALES if c in df.columns]
+        # Sin drop_first para que registros individuales conserven su categoría activa;
+        # reindex descarta la categoría base de referencia y rellena ausentes con 0.
+        X_enc = pd.get_dummies(df, columns=presentes, drop_first=False, dtype=int)
+        X_fe = crear_variables_ia(X_enc)
+        return X_fe.reindex(columns=self.columnas_salida_, fill_value=0)
 
 
 # ---------------------------------------------------------------------------
@@ -403,7 +460,7 @@ def curva_umbral(pipeline, X: pd.DataFrame, y: pd.Series, clase_positiva) -> pd.
     prob = pipeline.predict_proba(X)[:, idx]
     real = (y.astype(str) == str(clase_positiva)).astype(int)
     filas = []
-    for u in np.round(np.arange(0.05, 0.951, 0.05), 2):
+    for u in np.round(np.arange(0.05, 0.951, 0.01), 2):
         pred = (prob >= u).astype(int)
         filas.append({
             "umbral": u,
@@ -454,7 +511,9 @@ class Campo:
     categorias: list = field(default_factory=list)
 
 
-def construir_esquema(df: pd.DataFrame, columnas: list[str]) -> list[Campo]:
+def construir_esquema(df: pd.DataFrame, columnas: list[str],
+                      categoricas_forzadas: list[str] | None = None) -> list[Campo]:
+    forzadas = set(categoricas_forzadas or [])
     esquema: list[Campo] = []
     for col in columnas:
         if col not in df.columns:
@@ -465,6 +524,15 @@ def construir_esquema(df: pd.DataFrame, columnas: list[str]) -> list[Campo]:
         if pd.api.types.is_bool_dtype(serie):
             esquema.append(Campo(col, "booleano", permite_vacio, categorias=[True, False],
                                  sugerido=bool(serie.mode().iloc[0])))
+        elif col in forzadas:
+            valores_unicos = serie.dropna().unique()
+            if pd.api.types.is_numeric_dtype(serie) and bool(np.all(np.mod(valores_unicos, 1) == 0)):
+                categorias = [str(int(v)) for v in sorted(valores_unicos)]
+                modo = str(int(serie.mode().iloc[0])) if len(categorias) else None
+            else:
+                categorias = sorted(serie.dropna().astype(str).unique().tolist())
+                modo = str(serie.mode().iloc[0]) if len(categorias) else None
+            esquema.append(Campo(col, "categorico", permite_vacio, categorias=categorias, sugerido=modo))
         elif pd.api.types.is_numeric_dtype(serie):
             valores = serie.dropna()
             entero = bool(len(valores)) and bool(np.all(np.mod(valores, 1) == 0))
@@ -542,6 +610,8 @@ def _validar_valor(campo: Campo, valor: Any) -> tuple[Any, str | None]:
 
     if campo.tipo == "categorico":
         texto = str(valor).strip()
+        if texto not in campo.categorias and texto.endswith(".0") and texto[:-2] in campo.categorias:
+            texto = texto[:-2]
         if texto not in campo.categorias:
             return None, f"«{texto}» no es una categoría conocida. Opciones: {describir_rango(campo)}."
         return texto, None
@@ -845,7 +915,7 @@ def cargar_artefactos() -> Artefactos:
     return Artefactos(
         datos=datos, test=test, pipeline=pipeline, metricas=metricas, proyecto=proyecto,
         objetivo=objetivo, clase_positiva=clase_pos, tecnica=tecnica,
-        esquema=construir_esquema(datos, columnas),
+        esquema=construir_esquema(datos, columnas, proyecto.get("columnas_categoricas")),
         origen={"datos": "real", "pipeline": origen_pipeline, "metricas": origen_metricas},
         avisos=avisos,
     )

@@ -1,137 +1,86 @@
-# Solemne III — Ciencia de Datos con CRISP-DM
+# Predicción de intención de compra en e-commerce — CRISP-DM (Grupo 1)
 
-Proyecto grupal que aplica la metodología CRISP-DM sobre un dataset de UCI y publica los resultados en un dashboard interactivo hecho con **Streamlit + Plotly**.
+Proyecto grupal de Ciencia de Datos sobre el dataset **Online Shoppers Purchasing Intention** (UCI Machine Learning Repository, `SEED = 1`), desplegado en un dashboard interactivo con **Streamlit + Plotly**.
 
 **App pública:** [https://solemne3-crisp-dm.streamlit.app](https://solemne3-crisp-dm.streamlit.app)
 
-> Mientras el equipo no suba los datos y el modelo, la app funciona en **modo demostración** con datos sintéticos. Se cambia sola a los resultados reales cuando aparecen los archivos del contrato de entrega.
+---
+
+## Resumen de resultados en prueba (`data/test.csv`, `n = 2.935`, umbral `0,48`)
+
+- **Modelo seleccionado:** `RandomForestClassifier` balanceado (`n_estimators=150`, `min_samples_leaf=5`, `random_state=1`), empaquetado junto a la codificación One-Hot y las 3 variables conductuales creadas con IA (`Avg_Product_Duration`, `Product_Page_Ratio`, `Exit_Minus_Bounce`) en `models/pipeline_final.joblib`.
+- **Métricas en prueba:** `F1-Score = 0,6809` (meta `≥ 0,62`) · `Recall = 0,7664` (meta `≥ 0,65`) · `Precisión = 0,6126` · `PR-AUC = 0,7335` · `ROC-AUC = 0,9266` · `Exactitud = 0,8879`.
+- **Matriz de confusión:** `TN = 2.255` · `FP = 222` · `FN = 107` · `TP = 351`.
+- **Hallazgo comercial:** focalizar incentivos en el `19,52 %` del tráfico con probabilidad `≥ 0,48` (`573` sesiones) captura el `76,64 %` de las compras totales (`Lift = 3,93×` sobre la tasa base de `15,60 %`), diferenciando cupón en el tramo *Alta* (`0,48–0,75`) y recordatorio sin descuento en *Muy Alta* (`≥ 0,75`).
 
 ---
 
 ## Estructura del repositorio
 
-```
+```text
 solemne3-crisp-dm/
-├── data/                  # dataset.csv, train.csv (80 %) y test.csv (20 %)
-├── notebooks/
-│   ├── 01_datos.ipynb     # Problema, EDA, gráficos y split 80/20
-│   ├── 02_modelado.ipynb  # Preparación, PCA, variables con IA y modelos
-│   └── 03_evaluacion.ipynb# Métricas en test, criterio de éxito y hallazgo
-├── models/                # pipeline_final.joblib y metricas.json
+├── data/
+│   ├── dataset.csv            # Dataset UCI original (12.330 × 18)
+│   ├── train.csv              # Conjunto de entrenamiento depurado (6.848 × 18, SEED=1)
+│   └── test.csv               # Conjunto de prueba reservado (2.935 × 18, SEED=1)
+├── notebooks/                 # Cuadernos CRISP-DM del equipo (SEED = 1)
+├── models/
+│   ├── pipeline_final.joblib  # Pipeline completo (17 vars crudas -> 71 vars -> RandomForest)
+│   └── metricas.json          # Métricas en prueba, matriz, importancias, tramos y hallazgo
 ├── app/
-│   ├── app.py             # Dashboard (Streamlit + Plotly)
-│   └── utils.py           # Semilla, carga de archivos, validación y predicción
-├── docs/                  # revision_ia.md y contribuciones.md
-├── requirements.txt
+│   ├── app.py                 # Interfaz principal del dashboard (Streamlit + Plotly)
+│   └── utils.py               # Preprocesador, validación robusta de entradas y predicción
+├── docs/
+│   ├── revision_ia.md         # Criterio 8: consulta, respuesta y evaluación crítica con IA
+│   └── contribuciones.md      # Anexo C: contribuciones por integrante y declaración de IA
+├── requirements.txt           # Dependencias fijadas para ejecución local y Streamlit Cloud
 └── README.md
 ```
 
-## Responsables por archivo
+## Equipo y roles
 
-| Integrante | Criterios (pts) | Archivos a cargo |
-|---|---|---|
-| **Integrante 1** | 1 y 2 (25) | `data/dataset.csv`, `data/train.csv`, `data/test.csv`, `notebooks/01_datos.ipynb` |
-| **Integrante 2** | 3 y 4 (30) | `notebooks/02_modelado.ipynb`, `models/pipeline_final.joblib`, `crear_variables_ia()` en `app/utils.py` |
-| **Integrante 3** | 5, 6 y 7 (24) | `notebooks/03_evaluacion.ipynb`, `models/metricas.json` |
-| **Integrante 4** | 8 y 9 (21) | `app/app.py`, `app/utils.py`, `docs/revision_ia.md`, `README.md`, `requirements.txt` |
-
----
-
-## Contrato de entrega
-
-### Semilla común
-La semilla se define **una sola vez** en [`app/utils.py`](app/utils.py):
-
-```python
-NUMERO_DE_GRUPO: int = 1   # Grupo 1 -> random_state = 1 en todo el proyecto
-```
-
-Los cuadernos la leen con `utils.SEMILLA` (ver la primera celda de código de cada cuaderno), así que todos usan el mismo `random_state`.
-
-### `models/pipeline_final.joblib` — Integrante 2
-- Un único `Pipeline` de scikit-learn con **preprocesamiento + modelo ganador**, ajustado **solo con `train.csv`**.
-- Recibe las columnas **originales** de `train.csv` (sin la variable objetivo).
-- Las variables nuevas con IA se calculan dentro del pipeline con `FunctionTransformer(utils.crear_variables_ia)`. Cualquier función o clase propia debe estar en `app/utils.py`, no en el cuaderno; si no, la app no puede cargar el archivo.
-- Exportar con **scikit-learn 1.9.1** (la versión de `requirements.txt`).
-
-### `models/metricas.json` — Integrante 3
-Lo genera la última celda de `03_evaluacion.ipynb`. Estructura:
-
-```json
-{
-  "proyecto": {
-    "titulo": "", "pregunta": "", "contexto": "", "usuario": "", "decision": "",
-    "fuente_nombre": "", "fuente_url": "", "datos_sinteticos": "No",
-    "variable_objetivo": "", "clase_positiva": "", "tecnica": "clasificacion",
-    "unidades": {}
-  },
-  "modelo": { "nombre": "", "linea_base": "", "cuaderno_celda": "Cuaderno 3, celda X", "umbral_decision": 0.5 },
-  "metricas_test": { "accuracy": 0.0, "precision": 0.0, "recall": 0.0, "f1": 0.0, "roc_auc": 0.0 },
-  "criterio_exito": { "metrica": "recall", "umbral": 0.0, "valor": 0.0, "cumple": "Sí", "justificacion": "" },
-  "matriz_confusion": { "etiquetas": ["no", "yes"], "valores": [[0, 0], [0, 0]] },
-  "importancia_variables": { "variables": [], "valores": [], "metodo": "" },
-  "hallazgo": { "texto": "", "implicacion": "", "cuaderno_celda": "Cuaderno 3, celda X" },
-  "interpretacion": "",
-  "limitaciones": ["", "", ""],
-  "n_test": 0
-}
-```
-
-- `tecnica` admite `clasificacion`, `agrupamiento` o `asociacion`. En asociación, agregar `"reglas": [{"antecedentes": [], "consecuentes": [], "soporte": 0, "confianza": 0, "lift": 0}]`.
-- Las claves que falten aparecen en la app como *"Pendiente: el Integrante N debe completar…"*.
-
-### Prioridad de carga en la app
-
-| Recurso | 1.ª opción | Si no existe |
-|---|---|---|
-| Datos | `data/train.csv` → `data/dataset.csv` | Datos sintéticos de demostración |
-| Modelo | `models/pipeline_final.joblib` | Regresión logística provisional (marcada en la app) |
-| Métricas | `models/metricas.json` | Métricas calculadas del modelo provisional |
+| Integrante | Rol CRISP-DM | Secciones | Entregables principales |
+|---|---|---|---|
+| **Emilia Osorio** | Integrante 1 | 1 y 2 | Problema, criterio de éxito, EDA, calidad de datos y muestra 80 % |
+| **Yulissa Ulloa** | Integrante 2 | 3 y 4 | Limpieza, One-Hot, PCA, 3 variables IA, validación CV=5 y modelos |
+| **Carlos Ramos** | Integrante 3 | 5, 6 y 7 | Evaluación en prueba, importancia Gini, sensibilidad y propuesta comercial |
+| **Daniel Matus** | Integrante 4 | 8 y 9 | Revisión crítica con IA, pipeline productivo, dashboard público y repositorio |
 
 ---
 
 ## Ejecutar localmente
 
-Requisitos: Python 3.11 o superior y Git.
+Requisitos: **Python 3.11 a 3.13** y Git.
 
 ```bash
-# 1. Clonar
+# 1. Clonar el repositorio
 git clone https://github.com/Daii1808/solemne3-crisp-dm.git
 cd solemne3-crisp-dm
 
-# 2. Crear y activar un entorno virtual
+# 2. Crear y activar entorno virtual
 python -m venv .venv
 # Windows (PowerShell)
 .venv\Scripts\Activate.ps1
 # macOS / Linux
 source .venv/bin/activate
 
-# 3. Instalar dependencias
+# 3. Instalar dependencias exactas (incluye scikit-learn==1.6.1)
 pip install -r requirements.txt
 
-# 4. Ejecutar la app (siempre desde la raíz del repositorio)
+# 4. Iniciar el dashboard desde la raíz del repositorio
 streamlit run app/app.py
 ```
 
-La app se abre en http://localhost:8501. Para los cuadernos, instalar además `pip install jupyter` y abrirlos desde la carpeta `notebooks/`.
-
-## Publicar en Streamlit Community Cloud
-
-1. Entrar a [share.streamlit.io](https://share.streamlit.io/) con la cuenta de GitHub → **Create app** → **Deploy a public app from GitHub**.
-2. **Repository:** `Daii1808/solemne3-crisp-dm` · **Branch:** `main` · **Main file path:** `app/app.py`.
-3. Abrir la URL `.streamlit.app` en una ventana de incógnito para confirmar que carga **sin pedir login**.
-4. Pegar la URL al inicio de este README y en la portada del informe.
-
-> Si la URL no abre o pide credenciales al evaluar, los criterios 9.2, 9.3, 9.4 y 9.6 reciben 0 puntos. Mantener la app activa hasta la publicación de notas.
+La aplicación abrirá en `http://localhost:8501`.
 
 ---
 
-## Qué muestra el dashboard
+## Funcionalidades del dashboard (Criterio 9)
 
-| Pestaña | Contenido | Criterio |
+| Pestaña | Contenido | Requisito |
 |---|---|---|
-| **Resumen** | Contexto, usuario, decisión, fuente UCI, hallazgo principal e indicadores | 9.6 |
-| **Exploración** | Filtro por segmento y rango numérico (barra lateral) que actualizan KPIs y gráficos | 9.6 |
-| **Modelo** | Métricas en prueba, criterio de éxito, matriz de confusión, importancia de variables, limitaciones y análisis de umbral | 9.2 |
-| **Nuevo registro** | Formulario y carga de CSV que pasan por el pipeline y devuelven clase y probabilidad | 9.3 |
-| *(transversal)* | Validación de vacíos, tipos, rangos, categorías y columnas faltantes con mensajes de corrección | 9.4 |
+| **Resumen** | Contexto comercial, usuario, decisión, fuente UCI, hallazgo con Lift `3,93×` y KPIs globales | 9.6 |
+| **Exploración** | Filtro multiselección por segmento (`VisitorType`, `Month`, etc.) y rango numérico (`PageValues`, duraciones, tasas) en barra lateral | 9.6 |
+| **Modelo** | Métricas en prueba (`n = 2.935`), cumplimiento de `Recall ≥ 0,65` y `F1 ≥ 0,62`, matriz de confusión, Top 10 Gini, curva interactiva de umbral y limitaciones | 9.2 |
+| **Nuevo registro** | Evaluación individual por formulario (17 variables originales) o lote CSV con recomendación por tramo comercial | 9.3 |
+| **Validación transversal** | Detección de vacíos, tipos inválidos, valores fuera de rango, categorías desconocidas y columnas faltantes en CSV con alertas claras | 9.4 |

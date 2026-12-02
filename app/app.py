@@ -90,9 +90,9 @@ def eje(col: str, unidades: dict) -> str:
 
 
 NOMBRES_METRICAS = {
-    "accuracy": "Exactitud", "precision": "Precisión", "recall": "Recall", "f1": "F1",
-    "roc_auc": "ROC-AUC", "precision_macro": "Precisión macro", "recall_macro": "Recall macro",
-    "f1_macro": "F1 macro", "silueta": "Silueta", "silhouette": "Silueta",
+    "accuracy": "Exactitud", "precision": "Precisión", "recall": "Recall", "f1": "F1-Score",
+    "pr_auc": "PR-AUC", "roc_auc": "ROC-AUC", "precision_macro": "Precisión macro",
+    "recall_macro": "Recall macro", "f1_macro": "F1 macro", "silueta": "Silueta", "silhouette": "Silueta",
 }
 
 
@@ -172,7 +172,11 @@ for aviso in A.avisos:
 
 datos = A.datos
 columnas_entrada = [c.nombre for c in A.esquema if c.nombre in datos.columns]
-numericas = [c for c in columnas_entrada if pd.api.types.is_numeric_dtype(datos[c]) and not pd.api.types.is_bool_dtype(datos[c])]
+forzadas_cat = set(P.get("columnas_categoricas") or [])
+numericas = [
+    c for c in columnas_entrada
+    if c not in forzadas_cat and pd.api.types.is_numeric_dtype(datos[c]) and not pd.api.types.is_bool_dtype(datos[c])
+]
 categoricas = [c for c in columnas_entrada if c not in numericas and 1 < datos[c].nunique() <= 40]
 
 with st.sidebar:
@@ -181,15 +185,21 @@ with st.sidebar:
 
     filtro_seg, valores_seg = None, []
     if categoricas:
-        filtro_seg = st.selectbox("Variable de segmentación", categoricas, index=0,
+        idx_cat = categoricas.index("VisitorType") if "VisitorType" in categoricas else 0
+        filtro_seg = st.selectbox("Variable de segmentación", categoricas, index=idx_cat,
                                   help="Agrupa los registros por esta variable categórica.")
-        opciones = sorted(datos[filtro_seg].dropna().astype(str).unique().tolist())
+        vals_unicos = datos[filtro_seg].dropna().unique()
+        if pd.api.types.is_numeric_dtype(datos[filtro_seg]) and bool((vals_unicos % 1 == 0).all()):
+            opciones = [str(int(v)) for v in sorted(vals_unicos)]
+        else:
+            opciones = sorted(datos[filtro_seg].dropna().astype(str).unique().tolist())
         valores_seg = st.multiselect("Segmentos incluidos", opciones, default=opciones,
                                      help="Quita segmentos para comparar subgrupos.")
 
     var_num, rango = None, None
     if numericas:
-        var_num = st.selectbox("Variable numérica", numericas, index=0)
+        idx_num = numericas.index("PageValues") if "PageValues" in numericas else 0
+        var_num = st.selectbox("Variable numérica", numericas, index=idx_num)
         vmin, vmax = float(datos[var_num].min()), float(datos[var_num].max())
         if vmin < vmax:
             es_entero = bool((datos[var_num].dropna() % 1 == 0).all())
@@ -204,7 +214,7 @@ with st.sidebar:
         st.markdown("### Decisión")
         umbral = st.slider(
             f"Umbral de probabilidad para «{A.clase_positiva}»", 0.05, 0.95,
-            min(max(umbral_defecto, 0.05), 0.95), 0.05,
+            round(min(max(umbral_defecto, 0.05), 0.95), 2), 0.01,
             help="Sobre este valor, un registro se clasifica como clase positiva. "
                  "Afecta el análisis de umbral y las predicciones de nuevos registros.",
         )
@@ -264,9 +274,10 @@ with tab_resumen:
     ce = M["criterio_exito"]
     if ce.get("metrica") and ce.get("umbral") is not None:
         valor_ce = ce.get("valor", M["metricas_test"].get(ce["metrica"]))
-        k4.metric(f"Criterio de éxito ({NOMBRES_METRICAS.get(ce['metrica'], ce['metrica'])} ≥ {fmt_num(ce['umbral'], 2)})",
-                  ce.get("cumple") or "—", delta=None if valor_ce is None else f"obtenido {fmt_num(valor_ce, 3)}",
-                  delta_color="off")
+        delta_txt = ce.get("detalle") or (None if valor_ce is None else f"obtenido {fmt_num(valor_ce, 3)}")
+        k4.metric("Criterio de éxito (Recall ≥ 0,65 · F1 ≥ 0,62)" if ce.get("detalle")
+                  else f"Criterio de éxito ({NOMBRES_METRICAS.get(ce['metrica'], ce['metrica'])} ≥ {fmt_num(ce['umbral'], 2)})",
+                  ce.get("cumple") or "—", delta=delta_txt, delta_color="off")
     else:
         k4.metric("Criterio de éxito", "Pendiente")
 
@@ -344,10 +355,11 @@ with tab_modelo:
 
     mt = M["metricas_test"]
     if mt:
-        cols = st.columns(min(len(mt), 5))
-        for col, (nombre, valor) in zip(cols, list(mt.items())[:5]):
+        cols = st.columns(min(len(mt), 6))
+        for col, (nombre, valor) in zip(cols, list(mt.items())[:6]):
             col.metric(NOMBRES_METRICAS.get(nombre, nombre), fmt_num(valor, 3) if isinstance(valor, (int, float)) else str(valor))
-        st.caption("Métricas calculadas sobre el conjunto de prueba reservado (20 %), nunca usado en el entrenamiento.")
+        detalle_n = f" (n = {fmt_num(M['n_test'])})" if M.get("n_test") else ""
+        st.caption(f"Métricas calculadas sobre el conjunto de prueba reservado{detalle_n}, nunca usado en el entrenamiento.")
     else:
         st.info("Las métricas en prueba aparecerán cuando el Integrante 3 suba `models/metricas.json`.")
 
@@ -357,8 +369,11 @@ with tab_modelo:
             a, b = st.columns([1, 3])
             a.markdown('<div class="etiqueta">¿Se cumple el criterio?</div>', unsafe_allow_html=True)
             a.markdown(f'<div class="cifra">{ce.get("cumple") or "—"}</div>', unsafe_allow_html=True)
-            b.markdown(f"**{NOMBRES_METRICAS.get(ce['metrica'], ce['metrica'])} ≥ {fmt_num(ce.get('umbral'), 2)}** "
-                       f"(obtenido: {fmt_num(ce.get('valor', mt.get(ce['metrica'])), 3)})")
+            if ce.get("detalle"):
+                b.markdown(f"**{ce['detalle']}**")
+            else:
+                b.markdown(f"**{NOMBRES_METRICAS.get(ce['metrica'], ce['metrica'])} ≥ {fmt_num(ce.get('umbral'), 2)}** "
+                           f"(obtenido: {fmt_num(ce.get('valor', mt.get(ce['metrica'])), 3)})")
             b.write(ce.get("justificacion", ""))
 
     g1, g2 = st.columns(2, gap="large")
@@ -396,7 +411,7 @@ with tab_modelo:
             df_imp = pd.DataFrame({"variable": imp["variables"], "importancia": imp["valores"]}).head(12)
             fig = px.bar(df_imp.iloc[::-1], x="importancia", y="variable", orientation="h",
                          color_discrete_sequence=[ACENTO], title="Variables con mayor influencia",
-                         labels={"importancia": "Importancia (pérdida de desempeño)", "variable": ""})
+                         labels={"importancia": "Importancia relativa", "variable": ""})
             st.plotly_chart(estilo_figura(fig), width="stretch")
             if imp.get("metodo"):
                 st.caption(imp["metodo"])
@@ -419,7 +434,7 @@ with tab_modelo:
         u3.metric("F1", fmt_num(fila["F1"], 3))
         u4.metric(f"% clasificado «{A.clase_positiva}»", fmt_pct(fila["% contactados"]))
         largo = curva.melt(id_vars="umbral", value_vars=["Precisión", "Recall", "F1"], var_name="Métrica", value_name="valor")
-        fig = px.line(largo, x="umbral", y="valor", color="Métrica", markers=True,
+        fig = px.line(largo, x="umbral", y="valor", color="Métrica",
                       color_discrete_map={"Precisión": NEUTRO, "Recall": ACENTO, "F1": TINTA},
                       title="Precisión, recall y F1 según el umbral (conjunto de prueba)",
                       labels={"umbral": "Umbral de probabilidad", "valor": "Valor de la métrica (0–1)"})
@@ -453,6 +468,10 @@ with tab_nuevo:
                 lado = "supera" if p >= umbral else "no alcanza"
                 b.caption(f"La probabilidad {lado} el umbral de decisión ({fmt_num(umbral, 2)}), "
                           f"por eso se clasifica como «{valor}». Ajusta el umbral en la barra lateral.")
+                for t in M.get("tramos_probabilidad") or []:
+                    if t["min"] <= p < t["max"]:
+                        b.markdown(f"**Tramo comercial:** {t['tramo']} — *{t['accion']}*")
+                        break
             elif "probabilidad" in res:
                 b.markdown(f"**Confianza del modelo: {fmt_pct(float(fila['probabilidad']))}**")
 

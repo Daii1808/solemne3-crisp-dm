@@ -1,0 +1,138 @@
+{
+  "proyecto": {
+    "titulo": "Predicción de intención de compra para activar incentivos en e-commerce",
+    "pregunta": "¿Finalizará una sesión de navegación web en compra efectiva (Revenue = True) a partir de su comportamiento y contexto temporal?",
+    "contexto": "Una plataforma de comercio electrónico B2C pierde ventas por abandono de sesiones y asigna promociones sin segmentar. El modelo puntúa la intención de compra de cada sesión y, al superar el umbral definido (0,48), permite focalizar incentivos (cupón o envío gratis) donde tienen mayor retorno.",
+    "usuario": "Gerente de E-Commerce",
+    "decision": "A qué sesiones activar un incentivo promocional y con qué umbral de probabilidad intervenir para reducir el abandono antes del pago.",
+    "fuente_nombre": "Online Shoppers Purchasing Intention Dataset (UCI, Sakar & Kastro, 2018)",
+    "fuente_url": "https://archive.ics.uci.edu/dataset/468/online+shoppers+purchasing+intention+dataset",
+    "datos_sinteticos": "No informado por UCI (DOI 10.24432/C5F88Q); variables de Google Analytics sugieren tráfico real de un sitio durante un año.",
+    "variable_objetivo": "Revenue",
+    "clase_positiva": "True",
+    "tecnica": "clasificacion",
+    "unidades": {
+      "Administrative": "páginas",
+      "Administrative_Duration": "s",
+      "Informational": "páginas",
+      "Informational_Duration": "s",
+      "ProductRelated": "páginas",
+      "ProductRelated_Duration": "s",
+      "BounceRates": "proporción (0–0,2)",
+      "ExitRates": "proporción (0–0,2)",
+      "PageValues": "índice GA",
+      "SpecialDay": "cercanía (0–1)"
+    },
+    "columnas_categoricas": [
+      "VisitorType",
+      "Month",
+      "OperatingSystems",
+      "Browser",
+      "Region",
+      "TrafficType"
+    ]
+  },
+  "modelo": {
+    "nombre": "RandomForestClassifier balanceado (n_estimators=150, min_samples_leaf=5, u=0,48)",
+    "linea_base": "LogisticRegression balanceada (C=0,01, u=0,58 · F1=0,6293 · Recall=0,6376)",
+    "cuaderno_celda": "Cuaderno 1, celdas 12, 14 y 15",
+    "umbral_decision": 0.48
+  },
+  "metricas_test": {
+    "f1": 0.6809,
+    "recall": 0.7664,
+    "precision": 0.6126,
+    "pr_auc": 0.7335,
+    "roc_auc": 0.9266,
+    "accuracy": 0.8879
+  },
+  "criterio_exito": {
+    "metrica": "recall",
+    "umbral": 0.65,
+    "valor": 0.7664,
+    "cumple": "Sí",
+    "detalle": "Recall = 0,766 ≥ 0,65 (+0,116) · F1 = 0,681 ≥ 0,62 (+0,061)",
+    "justificacion": "Se exigió Recall ≥ 0,65 y F1 ≥ 0,62 en clase positiva (Sección 1.5): no incentivar a un comprador potencial (FN) arriesga perder la venta completa, mientras el F1 acota los cupones mal asignados (FP)."
+  },
+  "matriz_confusion": {
+    "etiquetas": [
+      "Sin compra (False)",
+      "Compra (True)"
+    ],
+    "valores": [
+      [
+        2255,
+        222
+      ],
+      [
+        107,
+        351
+      ]
+    ]
+  },
+  "importancia_variables": {
+    "variables": [
+      "PageValues",
+      "ExitRates",
+      "ProductRelated_Duration",
+      "ProductRelated",
+      "Avg_Product_Duration",
+      "Exit_Minus_Bounce",
+      "BounceRates",
+      "Product_Page_Ratio",
+      "Month_Nov",
+      "Administrative_Duration"
+    ],
+    "valores": [
+      0.4175,
+      0.0729,
+      0.0658,
+      0.0541,
+      0.0502,
+      0.0432,
+      0.0416,
+      0.0386,
+      0.0301,
+      0.0298
+    ],
+    "metodo": "Importancia relativa de Gini sobre las 71 variables (Top 10 concentra 84,39 %; las 3 variables creadas con IA suman 13,20 %)"
+  },
+  "tramos_probabilidad": [
+    {
+      "tramo": "Baja (< 0,20)",
+      "min": 0.0,
+      "max": 0.2,
+      "accion": "No activar incentivo (conversión histórica 2,13 %)"
+    },
+    {
+      "tramo": "Media (0,20–0,48)",
+      "min": 0.2,
+      "max": 0.48,
+      "accion": "No activar incentivo (conversión histórica 12,76 %)"
+    },
+    {
+      "tramo": "Alta (0,48–0,75)",
+      "min": 0.48,
+      "max": 0.75,
+      "accion": "Activar cupón o envío gratis para evitar abandono (conversión 49,00 %)"
+    },
+    {
+      "tramo": "Muy Alta (≥ 0,75)",
+      "min": 0.75,
+      "max": 1.01,
+      "accion": "Solo recordatorio ligero sin descuento para no subsidiar margen (conversión 80,63 %)"
+    }
+  ],
+  "hallazgo": {
+    "texto": "Intervenir solo el 19,52 % del tráfico con probabilidad ≥ 0,48 (573 de 2.935 sesiones) captura el 76,64 % de todas las compras reales (351 de 458), elevando la conversión a 61,26 % (Lift 3,93× sobre la tasa base de 15,60 %).",
+    "implicacion": "Política diferenciada: ahorrar incentivos bajo 0,48 (conversión 4,53 %), concentrar el cupón o envío gratis en el tramo Alta (0,48–0,75; conversión 49,00 %) y aplicar solo un recordatorio sin descuento en Muy Alta (≥ 0,75; conversión 80,63 %) para evitar subsidiar compras casi seguras.",
+    "cuaderno_celda": "Cuaderno 1, celda 17"
+  },
+  "interpretacion": "Sobre X_test_fe (n = 2.935, umbral CV = 0,48), el modelo detecta 351 compradores reales (TP) frente a 107 no captados (FN) y 222 cupones sin compra (FP), superando a la regresión logística en +59 ventas detectadas. PageValues (41,75 %), ExitRates (7,29 %) y las 3 variables conductuales creadas con IA (13,20 % conjunto) lideran la señal.",
+  "limitaciones": [
+    "Dependencia retrospectiva de PageValues (41,75 % del peso Gini): cuando PageValues = 0 en prueba (n = 2.291), el Recall baja a 0,0761 frente a 0,9399 cuando PageValues > 0 (Cuaderno 1, celda 16).",
+    "Sin variables económicas en UCI (monto de compra, margen bruto ni costo del cupón), por lo que los 222 falsos positivos requieren validación financiera mediante piloto A/B.",
+    "Cobertura temporal de 2018 sin los meses de enero y abril y códigos nominales anonimizados (Region, Browser, OperatingSystems, TrafficType)."
+  ],
+  "n_test": 2935
+}
