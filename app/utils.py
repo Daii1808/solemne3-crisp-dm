@@ -590,7 +590,8 @@ def _validar_valor(campo: Campo, valor: Any) -> tuple[Any, str | None]:
         try:
             numero = float(texto)
         except ValueError:
-            return None, f"«{valor}» no es un número. Escribe solo dígitos (ej. {_formatear_numero(campo.sugerido or 0)})."
+            tipo_txt = "un número entero" if campo.tipo == "entero" else "un valor numérico"
+            return None, f"«{valor}» no es un número. Escribe {tipo_txt} (ej. {_formatear_numero(campo.sugerido or 0)})."
         if not np.isfinite(numero):
             return None, "no es un número finito."
         if campo.tipo == "entero" and not float(numero).is_integer():

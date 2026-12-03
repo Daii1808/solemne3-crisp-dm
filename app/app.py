@@ -39,7 +39,7 @@ st.set_page_config(
 st.markdown(
     f"""
     <style>
-    .block-container {{ padding-top: 4rem; padding-bottom: 4.5rem; padding-left: 2.5rem; padding-right: 2.5rem; max-width: 1360px; }}
+    .block-container {{ padding-top: 4rem; padding-bottom: 5.5rem; padding-left: 2.5rem; padding-right: 2.5rem; max-width: 1360px; }}
     h1, h2, h3 {{ letter-spacing: -0.02em; color: {TINTA}; }}
     h1 {{ font-weight: 800; font-size: clamp(1.8rem, 3.2vw, 2.55rem); line-height: 1.12; padding-top: 0; }}
     .bajada {{ font-size: 1.06rem; color: #4A4740; max-width: 66ch; margin-top: -.25rem; }}
@@ -98,7 +98,7 @@ NOMBRES_METRICAS = {
 
 def estilo_figura(fig: go.Figure, alto: int = 380) -> go.Figure:
     fig.update_layout(
-        height=alto, margin=dict(l=10, r=10, t=56, b=10),
+        height=alto, margin=dict(l=10, r=10, t=66, b=10),
         paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
         font=dict(family="Inter, Segoe UI, sans-serif", color=TINTA, size=13),
         title=dict(font=dict(size=15), x=0, xanchor="left"),
@@ -274,10 +274,10 @@ with tab_resumen:
     ce = M["criterio_exito"]
     if ce.get("metrica") and ce.get("umbral") is not None:
         valor_ce = ce.get("valor", M["metricas_test"].get(ce["metrica"]))
-        delta_txt = ce.get("detalle") or (None if valor_ce is None else f"obtenido {fmt_num(valor_ce, 3)}")
-        k4.metric("Criterio de éxito (Recall ≥ 0,65 · F1 ≥ 0,62)" if ce.get("detalle")
+        delta_txt = ce.get("detalle_corto") or ce.get("detalle") or (None if valor_ce is None else f"obtenido {fmt_num(valor_ce, 3)}")
+        k4.metric("Criterio de éxito" if ce.get("detalle")
                   else f"Criterio de éxito ({NOMBRES_METRICAS.get(ce['metrica'], ce['metrica'])} ≥ {fmt_num(ce['umbral'], 2)})",
-                  ce.get("cumple") or "—", delta=delta_txt, delta_color="off")
+                  ce.get("cumple") or "—", delta=delta_txt, delta_color="off", delta_arrow="off")
     else:
         k4.metric("Criterio de éxito", "Pendiente")
 
@@ -295,14 +295,17 @@ with tab_explorar:
     else:
         k1, k2, k3 = st.columns(3)
         k1.metric("Registros filtrados", fmt_num(len(filtrado)), f"{fmt_pct(len(filtrado) / len(datos))} del total",
-                  delta_color="off")
+                  delta_color="off", delta_arrow="off")
         if tasa_global is not None:
             tasa_f = (filtrado[A.objetivo].astype(str) == str(A.clase_positiva)).mean()
+            diff_pp = round((tasa_f - tasa_global) * 100, 1)
             k2.metric(f"Tasa de «{A.clase_positiva}»", fmt_pct(tasa_f),
-                      f"{fmt_num((tasa_f - tasa_global) * 100, 1)} pp vs. total")
+                      f"{fmt_num(diff_pp, 1)} pp vs. total",
+                      delta_color="off" if diff_pp == 0 else "normal",
+                      delta_arrow="off" if diff_pp == 0 else "auto")
         if var_num:
             k3.metric(f"Mediana de {var_num}", fmt_num(filtrado[var_num].median(), 1),
-                      UNIDADES.get(var_num), delta_color="off")
+                      UNIDADES.get(var_num), delta_color="off", delta_arrow="off")
 
         g1, g2 = st.columns(2, gap="large")
         with g1:

@@ -23,7 +23,8 @@ solemne3-crisp-dm/
 │   ├── dataset.csv            # Dataset UCI original (12.330 × 18)
 │   ├── train.csv              # Conjunto de entrenamiento depurado (6.848 × 18, SEED=1)
 │   └── test.csv               # Conjunto de prueba reservado (2.935 × 18, SEED=1)
-├── notebooks/                 # Cuadernos CRISP-DM del equipo (SEED = 1)
+├── notebooks/
+│   └── Cuaderno1_Proyecto_Grupo1.ipynb  # Cuaderno completo ejecutado (celdas 1 a 18, SEED=1)
 ├── models/
 │   ├── pipeline_final.joblib  # Pipeline completo (17 vars crudas -> 71 vars -> RandomForest)
 │   └── metricas.json          # Métricas en prueba, matriz, importancias, tramos y hallazgo

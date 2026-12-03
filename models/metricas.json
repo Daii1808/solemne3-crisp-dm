@@ -18,10 +18,10 @@
       "Informational_Duration": "s",
       "ProductRelated": "páginas",
       "ProductRelated_Duration": "s",
-      "BounceRates": "proporción (0–0,2)",
-      "ExitRates": "proporción (0–0,2)",
+      "BounceRates": "0–0,2",
+      "ExitRates": "0–0,2",
       "PageValues": "índice GA",
-      "SpecialDay": "cercanía (0–1)"
+      "SpecialDay": "0–1"
     },
     "columnas_categoricas": [
       "VisitorType",
@@ -51,6 +51,7 @@
     "umbral": 0.65,
     "valor": 0.7664,
     "cumple": "Sí",
+    "detalle_corto": "Recall 0,766 · F1 0,681",
     "detalle": "Recall = 0,766 ≥ 0,65 (+0,116) · F1 = 0,681 ≥ 0,62 (+0,061)",
     "justificacion": "Se exigió Recall ≥ 0,65 y F1 ≥ 0,62 en clase positiva (Sección 1.5): no incentivar a un comprador potencial (FN) arriesga perder la venta completa, mientras el F1 acota los cupones mal asignados (FP)."
   },
